@@ -1,0 +1,23 @@
+Pertanyaan 1: mengapa 401 ditangani di Activity, bukan hanya ditampilkan sebagai teks?
+
+Pertanyaan 2: mengapa body 422 tidak bisa dibaca dengan ApiResponse<Film>?
+
+Pertanyaan 3: apa yang terjadi bila HttpException tidak ditangkap di Repository?
+
+Jawaban 1:
+Status 401 Unauthorized ditangani di Activity (bukan hanya ditampilkan sebagai teks) karena status ini menandakan bahwa sesi pengguna telah berakhir atau token tidak lagi valid. Penanganan di level Activity diperlukan untuk melakukan tindakan sistemik yang bersifat global, yaitu:
+Memanggil sessionManager.clear() untuk menghapus sisa-sisa sesi/token yang sudah tidak berlaku dari SharedPreferences.
+Melakukan navigasi paksa kembali ke LoginActivity agar pengguna dapat melakukan autentikasi ulang.
+Jika hanya ditampilkan sebagai teks error biasa, pengguna akan tetap terjebak di layar katalog dengan token yang rusak dan tidak bisa mengakses fitur apa pun. Tindakan "logout paksa" dan "redirect" adalah tanggung jawab UI Controller (Activity), bukan sekadar pesan kegagalan data.
+
+Jawaban 2:
+Body 422 Unprocessable Entity tidak bisa dibaca dengan ApiResponse<Film> karena struktur JSON responsnya berbeda secara fundamental dengan respons sukses (200).
+Respons 200 mengembalikan objek film atau list film (ApiResponse<Film>).
+Respons 422 mengembalikan array objek validasi yang berisi field path dan message (ApiResponse<List<ValidationItem>>).
+Jika Retrofit mencoba mem-parsing body 422 menggunakan model Film, proses deserialisasi akan gagal atau menghasilkan nilai null karena bentuk datanya tidak cocok. Oleh karena itu, modul mewajibkan pembacaan manual melalui errorBody() yang dikonversi ke model validasi khusus sebelum diambil pesannya.
+
+Jawaban 3:
+Bila HttpException tidak ditangkap di Repository, maka exception tersebut akan terlempar (propagate) langsung ke ViewModel dan Activity. Akibatnya:
+Aplikasi berisiko mengalami crash (force close) jika tidak ada blok try-catch di lapisan UI.
+Hilangnya standarisasi penanganan error; setiap Activity harus menulis logika parsing kode status HTTP sendiri-sendiri, sehingga melanggar prinsip Single Responsibility.
+Penggunaan ApiResult menjadi tidak efektif karena tujuan utamanya adalah membungkus semua kemungkinan (sukses/gagal) dalam satu tipe return yang aman, sehingga ViewModel tidak perlu lagi khawatir tentang exception mentah dari jaringan.
